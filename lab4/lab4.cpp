@@ -99,7 +99,7 @@ int main(int argc, char** argv) { // 程序入口函数，接收命令行参数�
     glutInitDisplayMode(GLUT_SINGLE | GLUT_RGB); // 设置显示模式为 RGB 颜色和单缓冲。
     glutInitWindowSize(WIDTH, HEIGHT); // 设置窗口大小为 WIDTH x HEIGHT。
     glutInitWindowPosition(100, 100); // 设置窗口初始显示位置。
-    glutCreateWindow("实验3_03毕爽爽 三次Bezier曲线"); // 创建窗口并设置标题。
+    glutCreateWindow("实验4_03毕爽爽 三次Bezier曲线"); // 创建窗口并设置标题。
 
     Init(); // 调用初始化函数。
     glutDisplayFunc(myDisplay); // 注册显示回调函数。
