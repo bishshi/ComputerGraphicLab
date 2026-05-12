@@ -52,7 +52,7 @@ void init() { // 定义 OpenGL 初始化函数。
     glMatrixMode(GL_PROJECTION); // 切换到投影矩阵模式。
     glLoadIdentity(); // 将当前投影矩阵重置为单位矩阵。
     gluOrtho2D(0.0, WIDTH, 0.0, HEIGHT); // 设置二维正交投影范围。
-} // 初始化函数结束。
+} 
 
 int main(int argc, char** argv) { // 程序入口函数。
     glutInit(&argc, argv); // 初始化 GLUT。
@@ -63,5 +63,5 @@ int main(int argc, char** argv) { // 程序入口函数。
     init(); // 调用初始化函数。
     glutDisplayFunc(display); // 注册显示回调函数。
     glutMainLoop(); // 进入 GLUT 事件循环。
-    return 0; // 程序正常结束。
-} // 主函数结束。
+    return 0;
+} 

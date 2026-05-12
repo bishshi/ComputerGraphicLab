@@ -1,109 +1,118 @@
-#include <GL/glut.h> // 引入 GLUT/OpenGL 头文件，提供窗口和绘图函数。
+#include <GL/glut.h> // 引入 GLUT 和 OpenGL 相关函数。
 
-// 定义窗口宽度和高度。
-const int WIDTH = 800; // 定义窗口宽度为 800 像素。
-const int HEIGHT = 600; // 定义窗口高度为 600 像素。
+const int WINDOW_WIDTH = 800; // 设置窗口宽度。
+const int WINDOW_HEIGHT = 600; // 设置窗口高度。
+const int CURVE_SEGMENTS = 10000; // 设置曲线分段数量，数量越大曲线越平滑。
 
-struct Point { // 定义用于保存坐标点的结构体。
+struct Vec2 { // 定义二维坐标点结构体。
     double x; // 保存点的 x 坐标。
     double y; // 保存点的 y 坐标。
-}; // 结构体定义结束。
+};
 
-// 定义三次 Bezier 曲线的四个控制点。
-Point p0 = { -300.0, -100.0 }; // 定义第一个控制点。
-Point p1 = {    0.0,  200.0 }; // 定义第二个控制点。
-Point p2 = {  200.0,  300.0 }; // 定义第三个控制点。
-Point p3 = {  300.0,  100.0 }; // 定义第四个控制点。
+Vec2 controlStart = { -300.0, -100.0 }; // Bezier 曲线的起点。
+Vec2 controlHandleA = { 0.0, 200.0 }; // 第一个控制点，用来影响曲线起始方向。
+Vec2 controlHandleB = { 200.0, 300.0 }; // 第二个控制点，用来影响曲线结束方向。
+Vec2 controlEnd = { 300.0, 100.0 }; // Bezier 曲线的终点。
 
-Point bezier(double t) { // 根据参数 t 计算三次 Bezier 曲线上的点。
-    double u = 1.0 - t; // 计算 1-t，便于代入 Bezier 曲线公式。
+Vec2 calculateBezierPoint(double t) { // 根据参数 t 计算三次 Bezier 曲线上的点。
+    double inverseT = 1.0 - t; // 计算 1 - t，方便套用 Bezier 公式。
+    double startWeight = inverseT * inverseT * inverseT; // 起点对应的权重。
+    double handleAWeight = 3.0 * t * inverseT * inverseT; // 第一个控制点对应的权重。
+    double handleBWeight = 3.0 * t * t * inverseT; // 第二个控制点对应的权重。
+    double endWeight = t * t * t; // 终点对应的权重。
 
-    Point p; // 定义曲线上的当前点。
-    p.x = u * u * u * p0.x + 3 * t * u * u * p1.x + 3 * t * t * u * p2.x + t * t * t * p3.x; // 根据三次 Bezier 公式计算 x 坐标。
+    Vec2 curvePoint; // 保存当前计算出的曲线点。
+    curvePoint.x = startWeight * controlStart.x // 按权重累加起点的 x 坐标。
+        + handleAWeight * controlHandleA.x // 按权重累加第一个控制点的 x 坐标。
+        + handleBWeight * controlHandleB.x // 按权重累加第二个控制点的 x 坐标。
+        + endWeight * controlEnd.x; // 按权重累加终点的 x 坐标。
+    curvePoint.y = startWeight * controlStart.y // 按权重累加起点的 y 坐标。
+        + handleAWeight * controlHandleA.y // 按权重累加第一个控制点的 y 坐标。
+        + handleBWeight * controlHandleB.y // 按权重累加第二个控制点的 y 坐标。
+        + endWeight * controlEnd.y; // 按权重累加终点的 y 坐标。
 
-    p.y = u * u * u * p0.y + 3 * t * u * u * p1.y + 3 * t * t * u * p2.y + t * t * t * p3.y; // 根据三次 Bezier 公式计算 y 坐标。
-
-    return p; // 返回计算得到的曲线点。
+    return curvePoint; // 返回曲线上当前参数 t 对应的点。
 }
 
-void drawAxis() { // 定义绘制坐标轴的函数，便于观察控制点和曲线位置。
-    glColor3f(0.5f, 0.5f, 0.5f); // 设置绘制颜色为灰色。
-    glLineWidth(1.0f); // 设置线宽为 1 像素。
-
-    glBegin(GL_LINES); // 开始按线段方式提交顶点。
-        glVertex2d(-400.0, 0.0); // 提交 x 轴左端点。
-        glVertex2d( 400.0, 0.0); // 提交 x 轴右端点。
-        glVertex2d(0.0, -200.0); // 提交 y 轴下端点。
-        glVertex2d(0.0,  400.0); // 提交 y 轴上端点。
-    glEnd(); // 结束坐标轴顶点提交。
+void submitControlVertices() { // 将四个控制点提交给当前 OpenGL 绘制命令。
+    glVertex2d(controlStart.x, controlStart.y); // 提交起点坐标。
+    glVertex2d(controlHandleA.x, controlHandleA.y); // 提交第一个控制点坐标。
+    glVertex2d(controlHandleB.x, controlHandleB.y); // 提交第二个控制点坐标。
+    glVertex2d(controlEnd.x, controlEnd.y); // 提交终点坐标。
 }
 
-void drawControlPolygon() { // 定义绘制控制多边形的函数。
-    glColor3f(0.0f, 0.0f, 1.0f); // 设置绘制颜色为蓝色。
-    glLineWidth(2.0f); // 设置线宽为 2 像素。
+void renderCoordinateAxes() { // 绘制坐标轴。
+    glColor3f(0.5f, 0.5f, 0.5f); // 设置坐标轴颜色为灰色。
+    glLineWidth(1.0f); // 设置坐标轴线宽。
 
-    glBegin(GL_LINE_STRIP); // 开始按连续折线方式提交顶点。
-        glVertex2d(p0.x, p0.y); // 提交第一个控制点。
-        glVertex2d(p1.x, p1.y); // 提交第二个控制点。
-        glVertex2d(p2.x, p2.y); // 提交第三个控制点。
-        glVertex2d(p3.x, p3.y); // 提交第四个控制点。
-    glEnd(); // 结束控制多边形顶点提交。
+    glBegin(GL_LINES); // 开始绘制独立线段。
+    glVertex2d(-400.0, 0.0); // x 轴左端点。
+    glVertex2d(400.0, 0.0); // x 轴右端点。
+    glVertex2d(0.0, -200.0); // y 轴下端点。
+    glVertex2d(0.0, 400.0); // y 轴上端点。
+    glEnd(); // 结束坐标轴绘制。
 }
 
-void drawBezierCurve() { // 定义绘制三次 Bezier 曲线的函数。
-    glColor3f(1.0f, 1.0f, 0.0f); // 设置绘制颜色为黄色。
-    glLineWidth(3.0f); // 设置线宽为 3 像素。
+void renderControlPolygon() { // 绘制连接控制点的折线。
+    glColor3f(0.0f, 0.0f, 1.0f); // 设置控制多边形颜色为蓝色。
+    glLineWidth(2.0f); // 设置控制多边形线宽。
 
-    double dt = 1.0 / 10000.0; // 定义参数 t 每次增加的步长，步长越小曲线越平滑。
+    glBegin(GL_LINE_STRIP); // 开始绘制连续折线。
+    submitControlVertices(); // 按顺序提交四个控制点。
+    glEnd(); // 结束控制多边形绘制。
+}
 
-    glBegin(GL_LINE_STRIP); // 开始按连续折线方式绘制曲线。
-    for (double t = 0.0; t <= 1.0; t += dt) { // 从 0 到 1 逐步取点。
-        Point p = bezier(t); // 计算当前参数对应的曲线点。
-        glVertex2d(p.x, p.y); // 提交当前曲线点。
+void renderBezierCurve() { // 绘制三次 Bezier 曲线。
+    glColor3f(1.0f, 1.0f, 0.0f); // 设置曲线颜色为黄色。
+    glLineWidth(3.0f); // 设置曲线线宽。
+
+    double step = 1.0 / CURVE_SEGMENTS; // 计算每次增加的 t 步长。
+
+    glBegin(GL_LINE_STRIP); // 开始用连续折线近似绘制曲线。
+    for (double t = 0.0; t <= 1.0; t += step) { // 从 t=0 到 t=1 依次取点。
+        Vec2 curvePoint = calculateBezierPoint(t); // 计算当前 t 对应的曲线点。
+        glVertex2d(curvePoint.x, curvePoint.y); // 提交当前曲线点坐标。
     }
-    glEnd(); // 结束曲线顶点提交。
+    glEnd(); // 结束曲线绘制。
 }
 
-void drawControlPoints() { // 定义绘制控制点的函数。
-    glColor3f(1.0f, 0.0f, 0.0f); // 设置绘制颜色为红色。
-    glPointSize(8.0f); // 设置控制点大小为 8 像素。
+void renderControlPoints() { // 绘制四个控制点。
+    glColor3f(1.0f, 0.0f, 0.0f); // 设置控制点颜色为红色。
+    glPointSize(8.0f); // 设置控制点大小。
 
-    glBegin(GL_POINTS); // 开始按点方式提交顶点。
-        glVertex2d(p0.x, p0.y); // 提交第一个控制点。
-        glVertex2d(p1.x, p1.y); // 提交第二个控制点。
-        glVertex2d(p2.x, p2.y); // 提交第三个控制点。
-        glVertex2d(p3.x, p3.y); // 提交第四个控制点。
-    glEnd(); // 结束控制点顶点提交。
+    glBegin(GL_POINTS); // 开始绘制点。
+    submitControlVertices(); // 提交四个控制点的位置。
+    glEnd(); // 结束控制点绘制。
 }
 
-void myDisplay() { // 定义窗口重绘时调用的显示函数。
-    glClear(GL_COLOR_BUFFER_BIT); // 清除颜色缓冲区。
+void displayScene() { // GLUT 显示回调函数，负责绘制整个画面。
+    glClear(GL_COLOR_BUFFER_BIT); // 清空颜色缓冲区，准备重新绘制。
 
-    drawAxis(); // 绘制坐标轴。
-    drawControlPolygon(); // 绘制控制多边形。
-    drawBezierCurve(); // 绘制三次 Bezier 曲线。
-    drawControlPoints(); // 绘制控制点。
+    renderCoordinateAxes(); // 绘制坐标轴。
+    renderControlPolygon(); // 绘制控制多边形。
+    renderBezierCurve(); // 绘制 Bezier 曲线。
+    renderControlPoints(); // 绘制控制点。
 
-    glFlush(); // 强制执行所有尚未执行的 OpenGL 绘图命令。
+    glFlush(); // 强制执行前面的 OpenGL 绘图命令。
 }
 
-void Init() { // 定义初始化函数。
+void initializeOpenGL() { // 初始化 OpenGL 绘图环境。
     glClearColor(0.0f, 0.0f, 0.0f, 1.0f); // 设置背景颜色为黑色。
     glMatrixMode(GL_PROJECTION); // 切换到投影矩阵模式。
-    glLoadIdentity(); // 将当前投影矩阵重置为单位矩阵。
+    glLoadIdentity(); // 重置当前投影矩阵。
     gluOrtho2D(-400.0, 400.0, -200.0, 400.0); // 设置二维正交投影范围。
 }
 
-int main(int argc, char** argv) { // 程序入口函数，接收命令行参数。
+int main(int argc, char** argv) { // 程序入口函数。
     glutInit(&argc, argv); // 初始化 GLUT。
-    glutInitDisplayMode(GLUT_SINGLE | GLUT_RGB); // 设置显示模式为 RGB 颜色和单缓冲。
-    glutInitWindowSize(WIDTH, HEIGHT); // 设置窗口大小为 WIDTH x HEIGHT。
-    glutInitWindowPosition(100, 100); // 设置窗口初始显示位置。
-    glutCreateWindow("实验4_03毕爽爽 三次Bezier曲线"); // 创建窗口并设置标题。
+    glutInitDisplayMode(GLUT_SINGLE | GLUT_RGB); // 使用单缓冲和 RGB 颜色模式。
+    glutInitWindowSize(WINDOW_WIDTH, WINDOW_HEIGHT); // 设置窗口大小。
+    glutInitWindowPosition(100, 100); // 设置窗口初始位置。
+    glutCreateWindow("实验4_01毕爽爽三次 Bezier 曲线"); // 创建窗口并设置标题。
 
-    Init(); // 调用初始化函数。
-    glutDisplayFunc(myDisplay); // 注册显示回调函数。
+    initializeOpenGL(); // 初始化 OpenGL 参数。
+    glutDisplayFunc(displayScene); // 注册显示回调函数。
+    glutMainLoop(); // 进入 GLUT 主事件循环。
 
-    glutMainLoop(); // 进入 GLUT 事件处理主循环。
-    return 0;
+    return 0; // 程序正常结束。
 }
